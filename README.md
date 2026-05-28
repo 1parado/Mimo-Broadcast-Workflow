@@ -47,6 +47,14 @@ http://127.0.0.1:7860
 
 网页里可以编辑每句话、音色、导演提示词、输出文件名，然后点击 `Run`。生成结果默认在 `outputs/demo/`。
 
+P2 音频编排功能在右侧 `音频编排` 面板：
+
+- `BGM File` 可以填写本地背景音乐路径，支持音量、循环和淡入淡出。
+- 每句台词支持 `Pause ms`、`Volume`、`Pan`、`Fade In`、`Fade Out`。
+- `Preview Mix` 会复用已经生成的 `segment_path` 重新合成预览，不会重新调用 TTS。
+- `Run All` 会输出 WAV、MP3、SRT、VTT，并在启用 `Package` 时生成包含项目 JSON 的 zip 包。
+- `Loudness` 会在最终 WAV 上应用 FFmpeg loudnorm。
+
 ## 命令行运行
 
 ```powershell
@@ -63,6 +71,13 @@ python scripts\run_workflow.py workflow.json
 - `voice`: 预置音色，如 `冰糖`、`茉莉`、`苏打`、`白桦`、`Mia`
 - `context`: 自然语言控制 / 导演模式
 - `pause_ms`: 句子之间插入静音毫秒数
+- `volume`: 单句音量，`1` 为原始音量
+- `fade_in_ms` / `fade_out_ms`: 单句淡入淡出毫秒数
+- `pan`: 单句声像，`-100` 左，`0` 中，`100` 右
 - `merge.output`: 合并后的文件名
+- `merge.bgm`: 背景音乐路径、音量、淡入淡出和循环配置
+- `merge.sfx`: 音效列表，支持路径、起始秒数和音量
+- `merge.loudness_normalize`: 是否做响度标准化
+- `merge.export_package`: 是否导出包含 WAV、MP3、字幕和项目 JSON 的 zip 包
 
 `voiceclone` 额外需要在对应台词或默认配置里设置 `voice_file`。

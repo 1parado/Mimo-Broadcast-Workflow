@@ -340,13 +340,14 @@ h2 {
   min-height: calc(100vh - 88px);
   padding: 18px;
   display: grid;
-  grid-template-columns: minmax(760px, 1fr) 430px;
-  grid-template-rows: 640px 390px 320px;
+  grid-template-columns: minmax(620px, 1fr) minmax(360px, 430px);
+  grid-template-rows: 640px 390px 300px 320px;
   gap: 16px;
 }
 
 .canvasPanel,
 .editorPanel,
+.arrangementPanel,
 .rolesPanel,
 .logPanel {
   border: 1px solid var(--line);
@@ -357,7 +358,7 @@ h2 {
 }
 
 .canvasPanel {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
 }
 
 .canvasToolbar,
@@ -416,6 +417,11 @@ h2 {
   stroke-width: 4;
 }
 
+.canvasNodes {
+  position: absolute;
+  inset: 0;
+}
+
 .node {
   position: absolute;
   width: 280px;
@@ -424,6 +430,69 @@ h2 {
   padding: 54px 16px 16px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 18px 42px rgba(31, 41, 55, 0.13);
+}
+
+.workflowNode {
+  cursor: grab;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.workflowNode:hover {
+  border-color: rgba(37, 99, 235, 0.52);
+  box-shadow: 0 22px 48px rgba(31, 41, 55, 0.16);
+  transform: translateY(-1px);
+}
+
+.workflowNode:active {
+  cursor: grabbing;
+}
+
+.workflowNode.isSelected {
+  border-color: rgba(37, 99, 235, 0.72);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 24px 52px rgba(31, 41, 55, 0.18);
+}
+
+.nodeActions {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(100% + 8px);
+  z-index: 4;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px rgba(31, 41, 55, 0.14);
+  cursor: default;
+}
+
+.nodeActionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.nodeActionGrid button,
+.nodeDeleteBtn {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.nodeActionGrid button:hover {
+  border-color: rgba(37, 99, 235, 0.42);
+  background: #f8fbff;
+}
+
+.nodeDeleteBtn {
+  width: 100%;
+  margin-top: 8px;
+  border-color: rgba(220, 38, 38, 0.24);
+  color: var(--danger);
 }
 
 .node strong {
@@ -507,6 +576,10 @@ h2 {
 
 .rose span {
   background: var(--rose);
+}
+
+.cyan span {
+  background: var(--cyan);
 }
 
 .grid2,
@@ -624,7 +697,11 @@ h2 {
 }
 
 .lineMetaP1 {
-  grid-template-columns: 92px 1fr 118px;
+  grid-template-columns: 92px 1fr 82px;
+}
+
+.lineMetaP2 {
+  grid-template-columns: 86px 92px 1fr 118px;
 }
 
 .checkLabel {
@@ -703,6 +780,112 @@ h2 {
   min-height: 260px;
 }
 
+.arrangementPanel {
+  min-height: 280px;
+}
+
+.arrangementBody {
+  height: calc(100% - 66px);
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.timelineTrack {
+  position: relative;
+  min-height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(23, 32, 42, 0.08) 1px, transparent 1px),
+    #fff;
+  background-size: 48px 100%;
+}
+
+.timelineClip,
+.timelinePause {
+  position: absolute;
+  top: 14px;
+  height: 48px;
+  border-radius: 8px;
+}
+
+.timelineClip {
+  min-width: 52px;
+  padding: 7px 9px;
+  border: 1px solid rgba(37, 99, 235, 0.36);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.88), rgba(8, 145, 178, 0.88));
+  color: #fff;
+  overflow: hidden;
+}
+
+.timelineClip.isLocked {
+  border-color: rgba(21, 128, 61, 0.48);
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.9), rgba(8, 145, 178, 0.82));
+}
+
+.timelineClip strong,
+.timelineClip span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timelineClip strong {
+  font-size: 12px;
+}
+
+.timelineClip span {
+  margin-top: 3px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.timelinePause {
+  top: 70px;
+  height: 10px;
+  min-width: 2px;
+  background: repeating-linear-gradient(90deg, rgba(180, 83, 9, 0.45) 0 4px, transparent 4px 8px);
+}
+
+.arrangeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.arrangeGrid label:nth-child(1),
+.arrangeGrid label:nth-child(5) {
+  grid-column: 1 / -1;
+}
+
+.inlineCheck {
+  min-height: 40px;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.inlineCheck input {
+  width: 16px;
+  height: 16px;
+}
+
+#previewAudio {
+  width: 100%;
+  height: 36px;
+}
+
 #logs {
   height: calc(100% - 66px);
   margin: 0;
@@ -726,7 +909,7 @@ h2 {
 
   .workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: 640px 430px 360px 300px;
+    grid-template-rows: 640px 340px 430px 360px 300px;
   }
 
   .canvasPanel {
@@ -738,9 +921,11 @@ h2 {
   .topbar,
   .projectFields,
   .lineMeta,
+  .lineMetaP2,
   .roleMeta,
   .grid2,
-  .grid3 {
+  .grid3,
+  .arrangeGrid {
     display: grid;
     grid-template-columns: 1fr;
   }

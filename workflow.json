@@ -27,33 +27,104 @@
       "speaker": "侠客",
       "voice": "",
       "context": "",
+      "text": "（低声）风停了，说明他们已经追到山下。",
       "pause_ms": 300,
+      "volume": 1,
+      "fade_in_ms": 0,
+      "fade_out_ms": 0,
+      "pan": -10,
+      "duration_s": 0,
+      "timeline_start_s": 0,
+      "timeline_end_s": 0,
       "locked": false,
       "segment_path": "",
-      "candidate_paths": [],
-      "text": "（低声）风停了，说明他们已经追到山下。"
+      "candidate_paths": []
     },
     {
       "id": "002",
       "speaker": "侠客",
       "voice": "",
       "context": "",
+      "text": "把灯灭了，跟紧我。今晚若能过这座桥，我们就还有一线生机。",
       "pause_ms": 450,
+      "volume": 1,
+      "fade_in_ms": 0,
+      "fade_out_ms": 0,
+      "pan": -10,
+      "duration_s": 0,
+      "timeline_start_s": 0,
+      "timeline_end_s": 0,
       "locked": false,
       "segment_path": "",
-      "candidate_paths": [],
-      "text": "把灯灭了，跟紧我。今晚若能过这座桥，我们就还有一线生机。"
+      "candidate_paths": []
     },
     {
       "id": "003",
       "speaker": "侠客",
       "voice": "",
       "context": "",
+      "text": "（坚定）若是过不去，那就让他们记住，江湖上还有人敢拔这把刀。",
       "pause_ms": 600,
+      "volume": 1,
+      "fade_in_ms": 0,
+      "fade_out_ms": 120,
+      "pan": -10,
+      "duration_s": 0,
+      "timeline_start_s": 0,
+      "timeline_end_s": 0,
       "locked": false,
       "segment_path": "",
-      "candidate_paths": [],
-      "text": "（坚定）若是过不去，那就让他们记住，江湖上还有人敢拔这把刀。"
+      "candidate_paths": []
+    }
+  ],
+  "nodes": [
+    {
+      "id": "script",
+      "type": "script",
+      "x": 58,
+      "y": 116
+    },
+    {
+      "id": "roles",
+      "type": "roles",
+      "x": 372,
+      "y": 220
+    },
+    {
+      "id": "tts",
+      "type": "tts",
+      "x": 780,
+      "y": 76
+    },
+    {
+      "id": "merge",
+      "type": "merge",
+      "x": 790,
+      "y": 378
+    },
+    {
+      "id": "result",
+      "type": "result",
+      "x": 1086,
+      "y": 220
+    }
+  ],
+  "connections": [
+    {
+      "from": "script",
+      "to": "roles"
+    },
+    {
+      "from": "roles",
+      "to": "tts"
+    },
+    {
+      "from": "roles",
+      "to": "merge"
+    },
+    {
+      "from": "merge",
+      "to": "result"
     }
   ],
   "merge": {
@@ -61,6 +132,16 @@
     "output": "dialogue.wav",
     "sample_rate": 44100,
     "channels": 2,
+    "bgm": {
+      "path": "",
+      "volume": 0.28,
+      "fade_in_ms": 1200,
+      "fade_out_ms": 1800,
+      "loop": true
+    },
+    "sfx": [],
+    "loudness_normalize": false,
+    "export_package": true,
     "export_mp3": true,
     "export_subtitles": true
   }

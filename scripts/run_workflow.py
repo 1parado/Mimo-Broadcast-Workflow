@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -240,6 +241,197 @@ def write_subtitles(output_dir: Path, entries: list[dict[str, Any]], base_name: 
     return {"srt": str(srt_path), "vtt": str(vtt_path)}
 
 
+def clamp(value: float, low: float, high: float) -> float:
+    return min(max(value, low), high)
+
+
+def float_value(value: Any, fallback: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return fallback
+
+
+def line_pause_ms(line: dict[str, Any], defaults: dict[str, Any]) -> int:
+    return max(int(float_value(line.get("pause_ms"), float_value(defaults.get("pause_ms"), 0))), 0)
+
+
+def pan_gains(pan: float) -> tuple[float, float]:
+    normalized = clamp(pan, -100, 100) / 100
+    if normalized < 0:
+        return 1.0, 1.0 + normalized
+    if normalized > 0:
+        return 1.0 - normalized, 1.0
+    return 1.0, 1.0
+
+
+def audio_filter_for_clip(settings: dict[str, Any], duration: float, sample_rate: int, channels: int) -> str:
+    volume = clamp(float_value(settings.get("volume"), 1.0), 0.0, 4.0)
+    fade_in = max(float_value(settings.get("fade_in_ms"), 0), 0) / 1000
+    fade_out = max(float_value(settings.get("fade_out_ms"), 0), 0) / 1000
+    parts = [f"aformat=sample_rates={sample_rate}:channel_layouts={'mono' if channels == 1 else 'stereo'}"]
+    parts.append(f"volume={volume:.4f}")
+    if fade_in > 0:
+        parts.append(f"afade=t=in:st=0:d={fade_in:.3f}")
+    if fade_out > 0 and duration > 0:
+        parts.append(f"afade=t=out:st={max(duration - fade_out, 0):.3f}:d={min(fade_out, duration):.3f}")
+    if channels == 2:
+        left, right = pan_gains(float_value(settings.get("pan"), 0))
+        parts.append(f"pan=stereo|c0={left:.4f}*c0|c1={right:.4f}*c1")
+    return ",".join(parts)
+
+
+def prepare_dialogue_clip(
+    source: Path,
+    output_dir: Path,
+    index: int,
+    line: dict[str, Any],
+    sample_rate: int,
+    channels: int,
+    log: LogFn,
+) -> tuple[Path, float]:
+    duration = audio_duration(source)
+    arranged_dir = output_dir / "arranged"
+    arranged_dir.mkdir(parents=True, exist_ok=True)
+    target = arranged_dir / f"dialogue_{index:03d}.wav"
+    audio_filter = audio_filter_for_clip(line, duration, sample_rate, channels)
+    run_process(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(source),
+            "-af",
+            audio_filter,
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            str(channels),
+            "-c:a",
+            "pcm_s16le",
+            str(target),
+        ],
+        log,
+    )
+    return target, audio_duration(target) or duration
+
+
+def mix_with_beds(
+    dialogue_path: Path,
+    output_path: Path,
+    config: dict[str, Any],
+    sample_rate: int,
+    channels: int,
+    total_duration: float,
+    log: LogFn,
+) -> Path:
+    merge_cfg = config.get("merge") or {}
+    inputs = [str(dialogue_path)]
+    filter_steps = ["[0:a]volume=1.0[d0]"]
+    mix_labels = ["[d0]"]
+
+    bgm = merge_cfg.get("bgm") or {}
+    if isinstance(bgm, dict) and str(bgm.get("path") or "").strip():
+        bgm_path = resolve_from_root(str(bgm.get("path")), str(bgm.get("path")))
+        if bgm_path.exists():
+            input_index = len(inputs)
+            inputs.append(str(bgm_path))
+            fade_filter = audio_filter_for_clip(bgm, total_duration, sample_rate, channels)
+            loop_args = "aloop=loop=-1:size=2147483647," if bgm.get("loop", True) else ""
+            filter_steps.append(f"[{input_index}:a]{loop_args}{fade_filter},atrim=0:{total_duration:.3f},asetpts=PTS-STARTPTS[bgm]")
+            mix_labels.append("[bgm]")
+        else:
+            log(f"[BGM] skipped missing file: {bgm_path}")
+
+    for sfx_index, sfx in enumerate(merge_cfg.get("sfx") or [], start=1):
+        if not isinstance(sfx, dict) or not str(sfx.get("path") or "").strip():
+            continue
+        sfx_path = resolve_from_root(str(sfx.get("path")), str(sfx.get("path")))
+        if not sfx_path.exists():
+            log(f"[SFX] skipped missing file: {sfx_path}")
+            continue
+        input_index = len(inputs)
+        inputs.append(str(sfx_path))
+        start_ms = max(int(float_value(sfx.get("start_s"), 0) * 1000), 0)
+        duration = audio_duration(sfx_path)
+        sfx_filter = audio_filter_for_clip(sfx, duration, sample_rate, channels)
+        label = f"sfx{sfx_index}"
+        filter_steps.append(f"[{input_index}:a]{sfx_filter},adelay={start_ms}:all=1[{label}]")
+        mix_labels.append(f"[{label}]")
+
+    if len(inputs) == 1:
+        shutil.copyfile(dialogue_path, output_path)
+        return output_path
+
+    filter_steps.append(f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=0[mix]")
+    cmd = ["ffmpeg", "-y"]
+    for path in inputs:
+        cmd.extend(["-i", path])
+    cmd.extend(
+        [
+            "-filter_complex",
+            ";".join(filter_steps),
+            "-map",
+            "[mix]",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            str(channels),
+            "-c:a",
+            "pcm_s16le",
+            str(output_path),
+        ]
+    )
+    log(f"[Mix] dialogue + {len(inputs) - 1} bed tracks -> {output_path}")
+    run_process(cmd, log)
+    return output_path
+
+
+def normalize_loudness(source: Path, target: Path, sample_rate: int, channels: int, log: LogFn) -> Path:
+    temp_target = target.with_name(f"{target.stem}.loudnorm{target.suffix}")
+    run_process(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(source),
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            str(channels),
+            "-c:a",
+            "pcm_s16le",
+            str(temp_target),
+        ],
+        log,
+    )
+    if target.exists():
+        target.unlink()
+    temp_target.replace(target)
+    return target
+
+
+def write_export_package(output_dir: Path, exports: dict[str, Any], config: dict[str, Any], base_name: str, log: LogFn) -> str:
+    project_json = output_dir / f"{base_name}.project.json"
+    project_json.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    package_path = output_dir / f"{base_name}.package.zip"
+    with zipfile.ZipFile(package_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for key in ("wav", "mp3"):
+            path = exports.get(key)
+            if path and Path(path).exists():
+                archive.write(path, Path(path).name)
+        subtitles = exports.get("subtitles") or {}
+        for key in ("srt", "vtt"):
+            path = subtitles.get(key)
+            if path and Path(path).exists():
+                archive.write(path, Path(path).name)
+        archive.write(project_json, project_json.name)
+    log(f"[Package] {package_path}")
+    return str(package_path)
+
+
 def check_environment() -> dict[str, Any]:
     health: dict[str, Any] = {
         "api_key": bool(os.environ.get("MIMO_API_KEY")),
@@ -264,6 +456,7 @@ def check_environment() -> dict[str, Any]:
 def make_silence(path: Path, milliseconds: int, sample_rate: int, channels: int, log: LogFn) -> None:
     if milliseconds <= 0:
         return
+    path.parent.mkdir(parents=True, exist_ok=True)
     channel_layout = "mono" if channels == 1 else "stereo"
     duration = max(milliseconds, 1) / 1000
     cmd = [
@@ -299,12 +492,16 @@ def merge_audio(
 
     concat_items: list[Path] = []
     subtitle_entries: list[dict[str, Any]] = []
+    timeline_entries: list[dict[str, Any]] = []
     cursor = 0.0
     for idx, segment_info in enumerate(segments):
         segment = Path(segment_info["path"])
         line = segment_info.get("line") or {}
-        concat_items.append(segment)
-        duration = audio_duration(segment)
+        arranged_segment, duration = prepare_dialogue_clip(segment, output_dir, idx + 1, line, sample_rate, channels, log)
+        concat_items.append(arranged_segment)
+        line["duration_s"] = round(duration, 3)
+        line["timeline_start_s"] = round(cursor, 3)
+        line["timeline_end_s"] = round(cursor + duration, 3)
         subtitle_entries.append(
             {
                 "start": cursor,
@@ -313,8 +510,22 @@ def merge_audio(
                 "text": line.get("text", ""),
             }
         )
+        timeline_entries.append(
+            {
+                "index": idx + 1,
+                "id": line.get("id", ""),
+                "speaker": line.get("speaker", ""),
+                "text": line.get("text", ""),
+                "path": str(segment),
+                "duration_s": round(duration, 3),
+                "start_s": round(cursor, 3),
+                "end_s": round(cursor + duration, 3),
+                "pause_ms": line_pause_ms(line, defaults),
+                "locked": bool(line.get("locked")),
+            }
+        )
         cursor += duration
-        pause_ms = int(line.get("pause_ms") or defaults.get("pause_ms", 0))
+        pause_ms = line_pause_ms(line, defaults)
         if idx < len(segments) - 1 and pause_ms > 0:
             silence = output_dir / "segments" / f"silence_{idx + 1:03d}.wav"
             make_silence(silence, pause_ms, sample_rate, channels, log)
@@ -326,6 +537,8 @@ def merge_audio(
             escaped = item.resolve().as_posix().replace("'", "'\\''")
             f.write(f"file '{escaped}'\n")
 
+    dialogue_path = output_dir / f"{base_name}.dialogue.wav"
+    mix_source_path = output_dir / f"{base_name}.mix_source.wav"
     cmd = [
         "ffmpeg",
         "-y",
@@ -341,10 +554,17 @@ def merge_audio(
         str(channels),
         "-c:a",
         "pcm_s16le",
-        str(merged_path),
+        str(dialogue_path),
     ]
-    log(f"[Merge] {len(segments)} clips -> {merged_path}")
+    log(f"[Merge] {len(segments)} clips -> {dialogue_path}")
     run_process(cmd, log)
+    mix_with_beds(dialogue_path, mix_source_path, config, sample_rate, channels, cursor, log)
+    if merge_cfg.get("loudness_normalize", False):
+        normalize_loudness(mix_source_path, merged_path, sample_rate, channels, log)
+    elif mix_source_path != merged_path:
+        if merged_path.exists():
+            merged_path.unlink()
+        mix_source_path.replace(merged_path)
     exports: dict[str, Any] = {"wav": str(merged_path)}
 
     if merge_cfg.get("export_mp3", True):
@@ -355,7 +575,50 @@ def merge_audio(
     if merge_cfg.get("export_subtitles", True):
         exports["subtitles"] = write_subtitles(output_dir, subtitle_entries, base_name, log)
 
+    exports["timeline"] = timeline_entries
+    if merge_cfg.get("export_package", True):
+        exports["package"] = write_export_package(output_dir, exports, config, base_name, log)
+
     return exports
+
+
+def collect_existing_segments(config: dict[str, Any], defaults: dict[str, Any]) -> list[dict[str, Any]]:
+    segments: list[dict[str, Any]] = []
+    for index, line in enumerate(config.get("lines") or [], start=1):
+        if not isinstance(line, dict):
+            continue
+        raw_path = str(line.get("segment_path") or "").strip()
+        if not raw_path:
+            raise WorkflowError(f"Line {index} has no generated segment_path for preview.")
+        segment_path = resolve_from_root(raw_path, raw_path)
+        if not segment_path.exists():
+            raise WorkflowError(f"Line {index} segment does not exist: {segment_path}")
+        line_defaults = role_defaults_for_line(config, defaults, line)
+        arranged_line = merged(line_defaults, line)
+        segments.append({"path": str(segment_path), "line": arranged_line, "locked": bool(line.get("locked"))})
+    if not segments:
+        raise WorkflowError("No generated clips available for preview.")
+    return segments
+
+
+def preview_arrangement(config: dict[str, Any], log: LogFn = log_default) -> dict[str, Any]:
+    defaults = config.get("defaults") or {}
+    output_dir = resolve_from_root(str(config.get("output_dir", "")), "outputs/demo")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    preview_config = json.loads(json.dumps(config, ensure_ascii=False))
+    merge_cfg = preview_config.setdefault("merge", {})
+    output_name = str(merge_cfg.get("output") or "dialogue.wav")
+    preview_name = f"{Path(output_name).stem}.preview.wav"
+    merge_cfg["output"] = preview_name
+    segments = collect_existing_segments(preview_config, defaults)
+    exports = merge_audio(output_dir, segments, preview_config, defaults, log)
+    return {
+        "output_dir": str(output_dir),
+        "segments": [str(item["path"]) for item in segments],
+        "merged": exports.get("wav"),
+        "exports": exports,
+        "preview": True,
+    }
 
 
 def run_workflow(

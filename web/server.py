@@ -21,7 +21,7 @@ PROJECTS_DIR = DATA_DIR / "projects"
 HISTORY_PATH = DATA_DIR / "history.json"
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from run_workflow import check_environment, run_single_line, run_workflow  # noqa: E402
+from run_workflow import check_environment, preview_arrangement, run_single_line, run_workflow  # noqa: E402
 
 
 state_lock = threading.Lock()
@@ -104,6 +104,12 @@ def append_history(entry: dict) -> None:
     HISTORY_PATH.write_text(json.dumps(history[:100], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def save_workflow_snapshot(config: dict) -> None:
+    with WORKFLOW_PATH.open("w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
 def set_line_status(index: int, status: str, detail: str | None = None) -> None:
     with state_lock:
         state["line_status"][str(index)] = {"status": status, "detail": detail, "updated_at": time.time()}
@@ -134,6 +140,7 @@ def workflow_worker(config: dict) -> None:
             config_override=config,
             on_line_status=set_line_status,
         )
+        save_workflow_snapshot(config)
         with state_lock:
             state.update({"running": False, "finished_at": time.time(), "status": "completed", "result": result})
         append_history(
@@ -220,6 +227,52 @@ def line_worker(config: dict, line_index: int) -> None:
         )
 
 
+def preview_worker(config: dict) -> None:
+    cancel_event.clear()
+    run_id = uuid.uuid4().hex[:12]
+    with state_lock:
+        state.update(
+            {
+                "running": True,
+                "started_at": time.time(),
+                "finished_at": None,
+                "status": "preview running",
+                "logs": [],
+                "result": None,
+                "error": None,
+            }
+        )
+
+    try:
+        result = preview_arrangement(config, log=push_log)
+        with state_lock:
+            state.update({"running": False, "finished_at": time.time(), "status": "preview completed", "result": result})
+        append_history(
+            {
+                "id": run_id,
+                "type": "preview",
+                "project": config.get("name", "mimo-dialogue-workflow"),
+                "status": "completed",
+                "finished_at": time.time(),
+                "result": result,
+            }
+        )
+    except Exception as exc:
+        with state_lock:
+            state.update({"running": False, "finished_at": time.time(), "status": "failed", "error": str(exc)})
+        push_log(f"[Error] {exc}")
+        append_history(
+            {
+                "id": run_id,
+                "type": "preview",
+                "project": config.get("name", "mimo-dialogue-workflow"),
+                "status": "failed",
+                "finished_at": time.time(),
+                "error": str(exc),
+            }
+        )
+
+
 class Handler(SimpleHTTPRequestHandler):
     def translate_path(self, path: str) -> str:
         parsed = urlparse(path)
@@ -265,9 +318,7 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/workflow":
             data = read_json_body(self)
-            with WORKFLOW_PATH.open("w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-                f.write("\n")
+            save_workflow_snapshot(data)
             write_json(self, {"ok": True})
             return
 
@@ -300,6 +351,17 @@ class Handler(SimpleHTTPRequestHandler):
                     write_json(self, {"ok": False, "error": "Workflow is already running."}, HTTPStatus.CONFLICT)
                     return
             thread = threading.Thread(target=line_worker, args=(data, line_index), daemon=True)
+            thread.start()
+            write_json(self, {"ok": True})
+            return
+
+        if parsed.path == "/api/preview":
+            data = read_json_body(self) or json.loads(WORKFLOW_PATH.read_text(encoding="utf-8"))
+            with state_lock:
+                if state["running"]:
+                    write_json(self, {"ok": False, "error": "Workflow is already running."}, HTTPStatus.CONFLICT)
+                    return
+            thread = threading.Thread(target=preview_worker, args=(data,), daemon=True)
             thread.start()
             write_json(self, {"ok": True})
             return

@@ -23,6 +23,7 @@
         <button id="saveBtn" class="navItem" type="button">Save</button>
         <button id="saveProjectBtn" class="navItem" type="button">Save Project</button>
         <button id="runBtn" class="primaryAction" type="button">Run All</button>
+        <button id="previewBtn" class="navItem" type="button">Preview Mix</button>
         <button id="retryFailedBtn" class="navItem" type="button">Retry Failed</button>
         <button id="cancelBtn" class="dangerAction" type="button">Cancel</button>
       </nav>
@@ -86,57 +87,34 @@
 
           <div class="canvasViewport">
             <div class="infiniteCanvas">
-              <svg class="wires" viewBox="0 0 1180 650" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M 170 190 C 270 190, 260 290, 370 290" />
-                <path d="M 580 290 C 680 290, 678 170, 790 170" />
-                <path d="M 580 290 C 688 290, 700 450, 812 450" />
-                <path d="M 1010 450 C 1080 450, 1058 292, 1125 292" />
-              </svg>
-
-              <article class="node nodeInput">
-                <div class="nodeHead amber"><span>Script</span><small>lines</small></div>
-                <strong>台词输入</strong>
-                <p>按角色拆分对白，支持单句覆盖音色和导演提示。</p>
-                <i class="port out"></i>
-              </article>
-
-              <article class="node nodeRoles">
-                <div class="nodeHead green"><span>Roles</span><small>library</small></div>
-                <strong>角色库</strong>
-                <p>角色配置会自动继承到同名 speaker 的台词。</p>
-                <i class="port in"></i>
-                <i class="port out"></i>
-              </article>
-
-              <article class="node nodeTts">
-                <div class="nodeHead blue"><span>MiMo V2.5</span><small>TTS</small></div>
-                <div class="grid2">
-                  <label>Engine<select id="engineSelect" name="engineSelect"></select></label>
-                  <label>Voice<select id="voiceSelect" name="voiceSelect"></select></label>
-                </div>
-                <label>Director Prompt<textarea id="contextInput" name="contextInput" spellcheck="false"></textarea></label>
-                <i class="port in"></i>
-                <i class="port out"></i>
-              </article>
-
-              <article class="node nodeMerge">
-                <div class="nodeHead violet"><span>FFmpeg</span><small>merge</small></div>
-                <div class="grid3">
-                  <label>Pause<input id="pauseMs" name="pauseMs" type="number" min="0" step="50" /></label>
-                  <label>Rate<input id="sampleRate" name="sampleRate" type="number" min="8000" step="1000" /></label>
-                  <label>Ch<select id="channels" name="channels"><option value="1">1</option><option value="2">2</option></select></label>
-                </div>
-                <i class="port in"></i>
-                <i class="port out"></i>
-              </article>
-
-              <article class="node nodeResult">
-                <div class="nodeHead rose"><span>Result</span><small>assets</small></div>
-                <strong>输出结果</strong>
-                <p id="resultPath">等待生成。</p>
-                <i class="port in"></i>
-              </article>
+              <svg id="canvasWires" class="wires" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div id="canvasNodes" class="canvasNodes"></div>
             </div>
+          </div>
+        </section>
+
+        <section class="arrangementPanel" aria-labelledby="arrangementTitle">
+          <div class="panelHead">
+            <div>
+              <p class="eyebrow">ARRANGE</p>
+              <h2 id="arrangementTitle">音频编排</h2>
+            </div>
+            <label class="inlineCheck"><input id="loudnessNormalize" type="checkbox" /> Loudness</label>
+          </div>
+          <div class="arrangementBody">
+            <div class="timelineTrack" id="timelineTrack" aria-label="Timeline preview"></div>
+            <div class="arrangeGrid">
+              <label>BGM File<input id="bgmPath" autocomplete="off" placeholder="assets/bgm.wav" /></label>
+              <label>BGM Vol<input id="bgmVolume" type="number" min="0" max="2" step="0.05" /></label>
+              <label>Fade In<input id="bgmFadeIn" type="number" min="0" step="100" /></label>
+              <label>Fade Out<input id="bgmFadeOut" type="number" min="0" step="100" /></label>
+              <label>SFX File<input id="sfxPath" autocomplete="off" placeholder="assets/hit.wav" /></label>
+              <label>SFX Start<input id="sfxStart" type="number" min="0" step="0.1" /></label>
+              <label>SFX Vol<input id="sfxVolume" type="number" min="0" max="2" step="0.05" /></label>
+              <label class="inlineCheck"><input id="bgmLoop" type="checkbox" /> Loop BGM</label>
+              <label class="inlineCheck"><input id="exportPackage" type="checkbox" /> Package</label>
+            </div>
+            <audio id="previewAudio" controls preload="none"></audio>
           </div>
         </section>
 
