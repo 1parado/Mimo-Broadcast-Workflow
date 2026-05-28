@@ -31,6 +31,22 @@ body {
   letter-spacing: 0;
 }
 
+body.isRailHidden .rail {
+  transform: translateX(-100%);
+}
+
+body.isRailHidden .shell {
+  margin-left: 0;
+}
+
+body.isEditorHidden .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.isEditorHidden .rightEditor {
+  display: none;
+}
+
 button,
 input,
 textarea,
@@ -113,6 +129,7 @@ label {
   flex-direction: column;
   gap: 18px;
   z-index: 3;
+  transition: transform 180ms ease;
 }
 
 .brand {
@@ -120,6 +137,41 @@ label {
   align-items: center;
   gap: 12px;
   padding: 8px 6px 16px;
+}
+
+.brand .railToggle {
+  margin-left: auto;
+}
+
+.floatingToggle {
+  position: fixed;
+  z-index: 8;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 12px 30px rgba(31, 41, 55, 0.12);
+  font-size: 12px;
+  font-weight: 900;
+  display: none;
+}
+
+.showRailBtn {
+  left: 14px;
+  top: 14px;
+}
+
+.showEditorBtn {
+  right: 14px;
+  top: 94px;
+}
+
+body.isRailHidden .showRailBtn,
+body.isEditorHidden .showEditorBtn {
+  display: inline-flex;
+  align-items: center;
 }
 
 .mark {
@@ -298,6 +350,7 @@ nav {
 .shell {
   margin-left: 272px;
   min-height: 100vh;
+  transition: margin-left 180ms ease;
 }
 
 .topbar {
@@ -306,6 +359,13 @@ nav {
   border-bottom: 1px solid var(--line);
   background: rgba(251, 250, 247, 0.78);
   backdrop-filter: blur(18px);
+}
+
+.layoutControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .eyebrow {
@@ -341,15 +401,15 @@ h2 {
   padding: 18px;
   display: grid;
   grid-template-columns: minmax(620px, 1fr) minmax(360px, 430px);
-  grid-template-rows: 640px 390px 300px 320px;
+  grid-template-rows: minmax(720px, calc(100vh - 124px));
   gap: 16px;
 }
 
 .canvasPanel,
 .editorPanel,
-.arrangementPanel,
 .rolesPanel,
-.logPanel {
+.logPanel,
+.rightEditor {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
@@ -358,7 +418,18 @@ h2 {
 }
 
 .canvasPanel {
-  grid-row: 1 / span 4;
+  position: relative;
+}
+
+.rightEditor {
+  display: grid;
+  grid-template-rows: minmax(360px, 1.35fr) minmax(220px, 0.85fr) minmax(220px, 0.8fr);
+  gap: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .canvasToolbar,
@@ -375,6 +446,23 @@ h2 {
   flex-wrap: wrap;
 }
 
+.modeButton {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.modeButton.isActive {
+  border-color: rgba(37, 99, 235, 0.52);
+  color: var(--blue);
+  background: #f7fbff;
+}
+
 .canvasStats span,
 .lineBadge {
   border: 1px solid var(--line);
@@ -388,7 +476,9 @@ h2 {
 
 .canvasViewport {
   height: calc(100% - 66px);
-  overflow: auto;
+  overflow: hidden;
+  position: relative;
+  cursor: crosshair;
   background-color: #f6f8fb;
   background-image:
     radial-gradient(circle, rgba(23, 32, 42, 0.12) 1px, transparent 1px),
@@ -397,10 +487,108 @@ h2 {
   background-size: 22px 22px, 88px 88px, 88px 88px;
 }
 
+.canvasViewport.isPanning {
+  cursor: grab;
+}
+
+.canvasViewport.isPanning:active {
+  cursor: grabbing;
+}
+
+.nodeInspector {
+  position: absolute;
+  right: 14px;
+  top: 80px;
+  bottom: 14px;
+  z-index: 5;
+  width: 318px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 46px rgba(31, 41, 55, 0.16);
+}
+
+.inspectorHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.inspectorHead strong,
+.inspectorHead span {
+  display: block;
+}
+
+.inspectorHead span,
+.portList,
+.validationList,
+.nodeStatus {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.inspectorActions,
+.inspectorGrid {
+  display: grid;
+  gap: 8px;
+}
+
+.inspectorActions {
+  grid-template-columns: 1fr 1fr;
+  margin: 10px 0;
+}
+
+.inspectorActions button,
+.graphButton {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.inspectorFields {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.validationList {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.validationList div {
+  padding: 7px 8px;
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  border-radius: 8px;
+  background: #fff7f7;
+  color: var(--danger);
+}
+
+.validationList .ok {
+  border-color: rgba(21, 128, 61, 0.28);
+  background: #f2fff7;
+  color: var(--green);
+}
+
+.nodeStatus {
+  margin-top: 8px;
+}
+
 .infiniteCanvas {
   position: relative;
-  width: 1280px;
-  height: 760px;
+  width: 3200px;
+  height: 2200px;
+  transform: translate(var(--pan-x, 0px), var(--pan-y, 0px));
+  transform-origin: 0 0;
 }
 
 .wires {
@@ -422,6 +610,14 @@ h2 {
   inset: 0;
 }
 
+.selectionBox {
+  position: absolute;
+  z-index: 6;
+  border: 1px solid rgba(37, 99, 235, 0.75);
+  background: rgba(37, 99, 235, 0.12);
+  pointer-events: none;
+}
+
 .node {
   position: absolute;
   width: 280px;
@@ -430,6 +626,8 @@ h2 {
   padding: 54px 16px 16px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 18px 42px rgba(31, 41, 55, 0.13);
+  transform: scale(var(--node-scale, 1));
+  transform-origin: 0 0;
 }
 
 .workflowNode {
@@ -440,7 +638,7 @@ h2 {
 .workflowNode:hover {
   border-color: rgba(37, 99, 235, 0.52);
   box-shadow: 0 22px 48px rgba(31, 41, 55, 0.16);
-  transform: translateY(-1px);
+  transform: scale(var(--node-scale, 1)) translateY(-1px);
 }
 
 .workflowNode:active {
@@ -450,6 +648,31 @@ h2 {
 .workflowNode.isSelected {
   border-color: rgba(37, 99, 235, 0.72);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 24px 52px rgba(31, 41, 55, 0.18);
+}
+
+.workflowNode.isMultiSelected {
+  border-color: rgba(8, 145, 178, 0.72);
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.13), 0 22px 48px rgba(31, 41, 55, 0.16);
+}
+
+.workflowNode.isDirty {
+  border-style: dashed;
+}
+
+.workflowNode.isRunning {
+  border-color: rgba(37, 99, 235, 0.8);
+}
+
+.workflowNode.isFailed {
+  border-color: rgba(220, 38, 38, 0.72);
+}
+
+.workflowNode.isCompleted {
+  border-color: rgba(21, 128, 61, 0.62);
+}
+
+.workflowNode.isSkipped {
+  opacity: 0.62;
 }
 
 .nodeActions {
@@ -504,6 +727,23 @@ h2 {
   margin: 0;
   color: var(--muted);
   line-height: 1.55;
+}
+
+.nodeMetaLine {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.nodeMetaLine span {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .nodeInput {
@@ -623,16 +863,29 @@ h2 {
 
 .secondaryBtn,
 .lineRunBtn,
-.primarySmall {
+.primarySmall,
+.downloadBtn {
   padding: 0 12px;
   border: 1px solid var(--line);
   color: var(--ink);
   background: #fff;
 }
 
-.primarySmall {
+.primarySmall,
+.downloadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 900;
   color: #fff;
   background: var(--blue);
+}
+
+.downloadBtn[hidden] {
+  display: none;
 }
 
 .panelActions,
@@ -666,6 +919,57 @@ h2 {
   display: grid;
   align-content: start;
   gap: 12px;
+}
+
+.workbenchBody {
+  height: calc(100% - 66px);
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.workbenchBody textarea {
+  min-height: 170px;
+}
+
+.workbenchGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+#workbenchAudio {
+  width: 100%;
+  height: 38px;
+}
+
+.nodeCatalog {
+  height: calc(100% - 66px);
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.nodeCatalog div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.nodeCatalog b,
+.nodeCatalog span {
+  display: block;
+}
+
+.nodeCatalog span {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .lineItem,
@@ -901,6 +1205,7 @@ h2 {
   .rail {
     position: static;
     width: auto;
+    transform: none;
   }
 
   .shell {
@@ -909,11 +1214,22 @@ h2 {
 
   .workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: 640px 340px 430px 360px 300px;
+    grid-template-rows: 680px auto;
   }
 
   .canvasPanel {
     grid-row: auto;
+  }
+
+  .rightEditor {
+    grid-template-rows: 430px 360px 300px;
+  }
+
+  .nodeInspector {
+    position: static;
+    width: auto;
+    max-height: 320px;
+    margin: 12px;
   }
 }
 
@@ -925,7 +1241,7 @@ h2 {
   .roleMeta,
   .grid2,
   .grid3,
-  .arrangeGrid {
+  .workbenchGrid {
     display: grid;
     grid-template-columns: 1fr;
   }

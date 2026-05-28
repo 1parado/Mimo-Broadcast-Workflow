@@ -1,34 +1,31 @@
 {
+  "schema_version": 1,
   "name": "mimo-dialogue-demo",
   "output_dir": "outputs/demo",
   "defaults": {
     "engine": "preset",
     "voice": "冰糖",
-    "context": "角色：武侠短剧里的年轻侠客。场景：夜色中准备启程。指导：声音清亮，有少年气，语速中等，句尾带一点坚定。",
-    "pause_ms": 350
+    "context": "语速：自然。情绪：自然。",
+    "pause_ms": 350,
+    "speed": "自然",
+    "emotion": "自然"
   },
   "roles": [
     {
-      "name": "侠客",
+      "name": "配音员",
       "engine": "preset",
-      "voice": "苏打",
-      "context": "角色：武侠短剧里的年轻侠客。场景：夜色中准备启程。指导：声音清亮，有少年气，语速中等，句尾带一点坚定。"
-    },
-    {
-      "name": "旁白",
-      "engine": "preset",
-      "voice": "白桦",
-      "context": "角色：古风短剧旁白。指导：成熟、沉稳、叙事感强，语速偏慢，停顿清晰。"
+      "voice": "冰糖",
+      "context": "语速：自然。情绪：自然。"
     }
   ],
   "lines": [
     {
       "id": "001",
-      "speaker": "侠客",
-      "voice": "",
-      "context": "",
-      "text": "（低声）风停了，说明他们已经追到山下。",
-      "pause_ms": 300,
+      "speaker": "配音员",
+      "voice": "冰糖",
+      "context": "语速：自然。情绪：自然。",
+      "text": "你好 这是测试",
+      "pause_ms": 0,
       "volume": 1,
       "fade_in_ms": 0,
       "fade_out_ms": 0,
@@ -36,95 +33,132 @@
       "duration_s": 0,
       "timeline_start_s": 0,
       "timeline_end_s": 0,
-      "locked": false,
-      "segment_path": "",
-      "candidate_paths": []
-    },
-    {
-      "id": "002",
-      "speaker": "侠客",
-      "voice": "",
-      "context": "",
-      "text": "把灯灭了，跟紧我。今晚若能过这座桥，我们就还有一线生机。",
-      "pause_ms": 450,
-      "volume": 1,
-      "fade_in_ms": 0,
-      "fade_out_ms": 0,
-      "pan": -10,
-      "duration_s": 0,
-      "timeline_start_s": 0,
-      "timeline_end_s": 0,
-      "locked": false,
-      "segment_path": "",
-      "candidate_paths": []
-    },
-    {
-      "id": "003",
-      "speaker": "侠客",
-      "voice": "",
-      "context": "",
-      "text": "（坚定）若是过不去，那就让他们记住，江湖上还有人敢拔这把刀。",
-      "pause_ms": 600,
-      "volume": 1,
-      "fade_in_ms": 0,
-      "fade_out_ms": 120,
-      "pan": -10,
-      "duration_s": 0,
-      "timeline_start_s": 0,
-      "timeline_end_s": 0,
-      "locked": false,
-      "segment_path": "",
-      "candidate_paths": []
+      "locked": true,
+      "segment_path": "E:\\对白生成\\outputs\\demo\\segments\\candidates\\001_001_配音员_20260528_222057.wav",
+      "candidate_paths": [
+        "E:\\对白生成\\outputs\\demo\\segments\\candidates\\001_001_配音员_20260528_222057.wav"
+      ]
     }
   ],
   "nodes": [
     {
       "id": "script",
       "type": "script",
-      "x": 58,
-      "y": 116
+      "x": 56,
+      "y": 34,
+      "scale": 0.8835999999999999,
+      "title": "",
+      "body": "",
+      "params": {},
+      "status": "idle",
+      "dirty": true
     },
     {
-      "id": "roles",
+      "id": "node-mppkxws0",
       "type": "roles",
-      "x": 372,
-      "y": 220
+      "x": 73,
+      "y": 405,
+      "scale": 0.8835999999999999,
+      "title": "音色节点",
+      "body": "选择配音音色、语速和情绪。",
+      "params": {},
+      "status": "idle",
+      "dirty": true
     },
     {
-      "id": "tts",
+      "id": "node-mppky3q0",
       "type": "tts",
-      "x": 780,
-      "y": 76
+      "x": 399,
+      "y": 421,
+      "scale": 1,
+      "title": "配音节点",
+      "body": "调用 MiMo 将文本生成音频。",
+      "params": {
+        "engine": "preset",
+        "voice": "冰糖",
+        "context": "语速：自然。情绪：自然。",
+        "line_index": 1
+      },
+      "status": "idle",
+      "dirty": true
     },
     {
-      "id": "merge",
-      "type": "merge",
-      "x": 790,
-      "y": 378
-    },
-    {
-      "id": "result",
+      "id": "node-mppkyka5",
       "type": "result",
-      "x": 1086,
-      "y": 220
+      "x": 756,
+      "y": 186,
+      "scale": 0.8305839999999999,
+      "title": "音频预览节点",
+      "body": "试听配音节点生成的音频。",
+      "params": {},
+      "status": "completed",
+      "dirty": false
+    },
+    {
+      "id": "node-mppkyzo0",
+      "type": "export",
+      "x": 1002,
+      "y": 252,
+      "scale": 0.8835999999999999,
+      "title": "导出节点",
+      "body": "下载或保存生成的音频。",
+      "params": {
+        "output": "dialogue.wav",
+        "export_mp3": true,
+        "export_package": true
+      },
+      "status": "completed",
+      "dirty": false
     }
   ],
   "connections": [
     {
       "from": "script",
-      "to": "roles"
+      "to": "roles",
+      "from_port": "out",
+      "to_port": "in"
     },
     {
       "from": "roles",
-      "to": "tts"
+      "to": "tts",
+      "from_port": "out",
+      "to_port": "in"
     },
     {
-      "from": "roles",
-      "to": "merge"
+      "from": "tts",
+      "to": "result",
+      "from_port": "out",
+      "to_port": "in"
     },
     {
-      "from": "merge",
-      "to": "result"
+      "from": "result",
+      "to": "export",
+      "from_port": "out",
+      "to_port": "in"
+    },
+    {
+      "from": "script",
+      "to": "node-mppkxws0",
+      "from_port": "out",
+      "to_port": "in"
+    },
+    {
+      "from": "node-mppkxws0",
+      "to": "node-mppky3q0",
+      "from_port": "out",
+      "to_port": "in"
+    },
+    {
+      "from": "node-mppky3q0",
+      "to": "node-mppkyka5",
+      "from_port": "out",
+      "to_port": "in"
+    },
+    {
+      "from": "node-mppkyka5",
+      "to": "node-mppkyzo0",
+      "from_port": "out",
+      "to_port": "in"
     }
   ],
   "merge": {

@@ -3,48 +3,50 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MiMo Dialogue Workflow</title>
+    <title>MiMo 对白语音工作流</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <a class="skipLink" href="#scriptPanel">跳到台词编辑</a>
+    <a class="skipLink" href="#workbenchPanel">跳到配音工作台</a>
+    <button id="showRailBtn" class="floatingToggle showRailBtn" type="button">显示导航</button>
+    <button id="showEditorBtn" class="floatingToggle showEditorBtn" type="button">显示侧栏</button>
 
-    <aside class="rail" aria-label="Workspace navigation">
+    <aside id="leftRail" class="rail" aria-label="工作区导航">
       <div class="brand">
         <div class="mark" aria-hidden="true">M</div>
         <div>
-          <strong>MiMo Studio</strong>
-          <span>Dialogue Workflow</span>
+          <strong>MiMo 工作台</strong>
+          <span>智能配音流程</span>
         </div>
+        <button id="toggleRailBtn" class="iconButton railToggle" type="button" aria-label="隐藏导航">×</button>
       </div>
 
       <nav>
-        <button class="navItem isActive" type="button">Canvas</button>
-        <button id="saveBtn" class="navItem" type="button">Save</button>
-        <button id="saveProjectBtn" class="navItem" type="button">Save Project</button>
-        <button id="runBtn" class="primaryAction" type="button">Run All</button>
-        <button id="previewBtn" class="navItem" type="button">Preview Mix</button>
-        <button id="retryFailedBtn" class="navItem" type="button">Retry Failed</button>
-        <button id="cancelBtn" class="dangerAction" type="button">Cancel</button>
+        <button class="navItem isActive" type="button">画布</button>
+        <button id="saveBtn" class="navItem" type="button">保存</button>
+        <button id="saveProjectBtn" class="navItem" type="button">保存项目</button>
+        <button id="runBtn" class="primaryAction" type="button">运行全部</button>
+        <button id="retryFailedBtn" class="navItem" type="button">重试失败</button>
+        <button id="cancelBtn" class="dangerAction" type="button">取消</button>
       </nav>
 
       <section class="estimateCard" aria-labelledby="estimateTitle">
-        <p id="estimateTitle">Estimate</p>
+        <p id="estimateTitle">估算</p>
         <div id="estimateList" class="estimateList"></div>
       </section>
 
       <section class="healthCard" aria-labelledby="healthTitle">
         <div class="miniHead">
-          <p id="healthTitle">Health</p>
-          <button id="healthBtn" class="iconButton" type="button" aria-label="Refresh health">↻</button>
+          <p id="healthTitle">环境</p>
+          <button id="healthBtn" class="iconButton" type="button" aria-label="刷新环境">↻</button>
         </div>
         <div id="healthList" class="healthList"></div>
       </section>
 
       <section class="historyCard" aria-labelledby="historyTitle">
         <div class="miniHead">
-          <p id="historyTitle">Recent Runs</p>
-          <button id="historyBtn" class="iconButton" type="button" aria-label="Refresh history">↻</button>
+          <p id="historyTitle">最近运行</p>
+          <button id="historyBtn" class="iconButton" type="button" aria-label="刷新历史">↻</button>
         </div>
         <div id="historyList" class="historyList"></div>
       </section>
@@ -53,113 +55,114 @@
     <main class="shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">LIGHT CANVAS</p>
-          <h1>对白语音工作流</h1>
+          <p class="eyebrow">画布工作区</p>
+          <h1>智能配音工作流</h1>
         </div>
         <div class="projectFields">
           <label>
-            Project
+            项目
             <input id="projectName" name="projectName" autocomplete="off" />
           </label>
           <label>
-            Output
+            输出目录
             <input id="outputDir" name="outputDir" autocomplete="off" />
           </label>
           <label>
-            File
+            文件名
             <input id="mergeFile" name="mergeFile" autocomplete="off" />
           </label>
         </div>
       </header>
 
-      <section class="workspace" aria-label="Workflow canvas and editors">
+      <section class="workspace" aria-label="工作流画布和编辑器">
         <section class="canvasPanel" aria-labelledby="canvasTitle">
           <div class="canvasToolbar">
             <div>
-              <p class="eyebrow">WORKFLOW</p>
+              <p class="eyebrow">工作流</p>
               <h2 id="canvasTitle">无限画布</h2>
             </div>
             <div class="canvasStats">
-              <span id="statusText" aria-live="polite">idle</span>
-              <span id="lineCount">0 lines</span>
+              <span id="statusText" aria-live="polite">空闲</span>
+              <span id="lineCount">0 行</span>
             </div>
           </div>
 
           <div class="canvasViewport">
-            <div class="infiniteCanvas">
-              <svg id="canvasWires" class="wires" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="canvasWorld" class="infiniteCanvas">
+              <svg id="canvasWires" class="wires" viewBox="0 0 3200 2200" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="canvasNodes" class="canvasNodes"></div>
+              <div id="selectionBox" class="selectionBox" hidden></div>
             </div>
           </div>
+          <aside id="nodeInspector" class="nodeInspector" aria-label="节点检查器"></aside>
         </section>
 
-        <section class="arrangementPanel" aria-labelledby="arrangementTitle">
+        <aside id="rightEditor" class="rightEditor" aria-label="编辑侧栏">
+        <section id="workbenchPanel" class="editorPanel workbenchPanel" aria-labelledby="workbenchTitle">
           <div class="panelHead">
             <div>
-              <p class="eyebrow">ARRANGE</p>
-              <h2 id="arrangementTitle">音频编排</h2>
-            </div>
-            <label class="inlineCheck"><input id="loudnessNormalize" type="checkbox" /> Loudness</label>
-          </div>
-          <div class="arrangementBody">
-            <div class="timelineTrack" id="timelineTrack" aria-label="Timeline preview"></div>
-            <div class="arrangeGrid">
-              <label>BGM File<input id="bgmPath" autocomplete="off" placeholder="assets/bgm.wav" /></label>
-              <label>BGM Vol<input id="bgmVolume" type="number" min="0" max="2" step="0.05" /></label>
-              <label>Fade In<input id="bgmFadeIn" type="number" min="0" step="100" /></label>
-              <label>Fade Out<input id="bgmFadeOut" type="number" min="0" step="100" /></label>
-              <label>SFX File<input id="sfxPath" autocomplete="off" placeholder="assets/hit.wav" /></label>
-              <label>SFX Start<input id="sfxStart" type="number" min="0" step="0.1" /></label>
-              <label>SFX Vol<input id="sfxVolume" type="number" min="0" max="2" step="0.05" /></label>
-              <label class="inlineCheck"><input id="bgmLoop" type="checkbox" /> Loop BGM</label>
-              <label class="inlineCheck"><input id="exportPackage" type="checkbox" /> Package</label>
-            </div>
-            <audio id="previewAudio" controls preload="none"></audio>
-          </div>
-        </section>
-
-        <section id="scriptPanel" class="editorPanel" aria-labelledby="scriptTitle">
-          <div class="panelHead">
-            <div>
-              <p class="eyebrow">SCRIPT</p>
-              <h2 id="scriptTitle">台词列表</h2>
+              <p class="eyebrow">工作台</p>
+              <h2 id="workbenchTitle">配音工作台</h2>
             </div>
             <div class="panelActions">
-              <button id="importScriptBtn" class="secondaryBtn" type="button">Import</button>
-              <button id="addLineBtn" class="secondaryBtn" type="button">Add Line</button>
+              <button id="toggleEditorBtn" class="iconButton" type="button" aria-label="隐藏侧栏">×</button>
+              <button id="generateVoiceBtn" class="primarySmall" type="button">生成音频</button>
+              <a id="downloadVoiceLink" class="downloadBtn" href="#" download hidden>下载音频</a>
             </div>
           </div>
-          <div id="importBox" class="importBox" hidden>
-            <label>Paste Script<textarea id="scriptPaste" spellcheck="false" placeholder="侠客：风停了。&#10;师妹：他们追上来了？"></textarea></label>
-            <div class="importActions">
-              <button id="parseScriptBtn" class="primarySmall" type="button">Parse Script</button>
-              <button id="closeImportBtn" class="secondaryBtn" type="button">Close</button>
+          <div class="workbenchBody">
+            <label>输入文本<textarea id="voiceText" spellcheck="false" placeholder="输入要生成配音的文本"></textarea></label>
+            <div class="workbenchGrid">
+              <label>选择音色<select id="workbenchVoice"></select></label>
+              <label>语速
+                <select id="workbenchSpeed">
+                  <option value="较慢">较慢</option>
+                  <option value="自然" selected>自然</option>
+                  <option value="较快">较快</option>
+                </select>
+              </label>
+              <label>情绪
+                <select id="workbenchEmotion">
+                  <option value="自然" selected>自然</option>
+                  <option value="坚定">坚定</option>
+                  <option value="温柔">温柔</option>
+                  <option value="紧张">紧张</option>
+                  <option value="欢快">欢快</option>
+                  <option value="低沉">低沉</option>
+                </select>
+              </label>
             </div>
+            <audio id="workbenchAudio" controls preload="none"></audio>
           </div>
-          <div id="linesEditor" class="linesEditor"></div>
         </section>
 
-        <section class="rolesPanel" aria-labelledby="rolesTitle">
+        <section id="canvasGuidePanel" class="rolesPanel canvasGuidePanel" aria-labelledby="canvasGuideTitle">
           <div class="panelHead">
             <div>
-              <p class="eyebrow">CAST</p>
-              <h2 id="rolesTitle">角色库</h2>
+              <p class="eyebrow">画布</p>
+              <h2 id="canvasGuideTitle">无限配音画布</h2>
             </div>
-            <button id="addRoleBtn" class="secondaryBtn" type="button">Add Role</button>
           </div>
-          <div id="rolesEditor" class="rolesEditor"></div>
+          <div class="nodeCatalog">
+            <div><b>文本节点</b><span>承载输入文本</span></div>
+            <div><b>音色节点</b><span>选择声音角色</span></div>
+            <div><b>配音节点</b><span>生成语音片段</span></div>
+            <div><b>音频预览节点</b><span>试听生成结果</span></div>
+            <div><b>导出节点</b><span>保存最终音频</span></div>
+          </div>
         </section>
 
         <section class="logPanel" aria-labelledby="logTitle">
           <div class="panelHead">
             <div>
-              <p class="eyebrow">RUN</p>
+              <p class="eyebrow">运行</p>
               <h2 id="logTitle">执行日志</h2>
             </div>
-            <button id="refreshBtn" class="secondaryBtn" type="button">Refresh</button>
+            <button id="refreshBtn" class="secondaryBtn" type="button">刷新</button>
           </div>
           <pre id="logs" aria-live="polite"></pre>
         </section>
+        </aside>
       </section>
     </main>
 
