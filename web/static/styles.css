@@ -1,0 +1,751 @@
+:root {
+  --paper: #fbfaf7;
+  --ink: #17202a;
+  --muted: #667085;
+  --soft: #eef1f5;
+  --line: #d8dee8;
+  --panel: rgba(255, 255, 255, 0.86);
+  --blue: #2563eb;
+  --cyan: #0891b2;
+  --green: #15803d;
+  --amber: #b45309;
+  --violet: #7c3aed;
+  --rose: #be123c;
+  --danger: #dc2626;
+  --shadow: 0 18px 55px rgba(31, 41, 55, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 76% 6%, rgba(37, 99, 235, 0.13), transparent 28%),
+    radial-gradient(circle at 20% 80%, rgba(21, 128, 61, 0.1), transparent 26%),
+    var(--paper);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  letter-spacing: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  min-height: 40px;
+  border: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.28);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+input,
+select {
+  height: 40px;
+  padding: 0 12px;
+}
+
+textarea {
+  min-height: 84px;
+  padding: 11px 12px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.skipLink {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 10;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #fff;
+}
+
+.skipLink:focus {
+  top: 12px;
+}
+
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 272px;
+  padding: 22px 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 3;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px 16px;
+}
+
+.mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--blue), var(--green));
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+}
+
+.brand strong,
+.brand span {
+  display: block;
+}
+
+.brand strong {
+  font-size: 16px;
+}
+
+.brand span {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+nav {
+  display: grid;
+  gap: 8px;
+}
+
+.navItem,
+.dangerAction,
+.primaryAction,
+.secondaryBtn,
+.iconButton,
+.lineRunBtn,
+.deleteBtn {
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.navItem,
+.dangerAction {
+  text-align: left;
+  padding: 0 12px;
+  color: #344054;
+  background: transparent;
+}
+
+.navItem:hover,
+.navItem.isActive {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.primaryAction {
+  color: #fff;
+  background: var(--blue);
+}
+
+.dangerAction {
+  color: var(--danger);
+}
+
+.healthCard,
+.historyCard,
+.estimateCard {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.historyCard {
+  min-height: 160px;
+}
+
+.miniHead,
+.panelHead,
+.topbar,
+.canvasToolbar,
+.lineTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.miniHead p {
+  margin: 0;
+  font-weight: 900;
+}
+
+.estimateCard p {
+  margin: 0 0 10px;
+  font-weight: 900;
+}
+
+.estimateList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.estimateList div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  background: #fff;
+}
+
+.estimateList span,
+.estimateList b {
+  display: block;
+}
+
+.estimateList span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.iconButton {
+  min-height: 32px;
+  width: 32px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.healthList,
+.historyList {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.healthList div,
+.historyItem {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.healthList b {
+  color: var(--green);
+}
+
+.healthList .bad b,
+.healthIssue {
+  color: var(--danger);
+}
+
+.healthIssue,
+.emptyText {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.historyItem {
+  display: grid;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.historyItem strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.shell {
+  margin-left: 272px;
+  min-height: 100vh;
+}
+
+.topbar {
+  min-height: 88px;
+  padding: 18px 26px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(251, 250, 247, 0.78);
+  backdrop-filter: blur(18px);
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: 23px;
+}
+
+h2 {
+  font-size: 17px;
+}
+
+.projectFields {
+  display: grid;
+  grid-template-columns: 220px 220px 180px;
+  gap: 12px;
+}
+
+.workspace {
+  min-height: calc(100vh - 88px);
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(760px, 1fr) 430px;
+  grid-template-rows: 640px 390px 320px;
+  gap: 16px;
+}
+
+.canvasPanel,
+.editorPanel,
+.rolesPanel,
+.logPanel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.canvasPanel {
+  grid-row: 1 / span 3;
+}
+
+.canvasToolbar,
+.panelHead {
+  min-height: 66px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.canvasStats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.canvasStats span,
+.lineBadge {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.canvasViewport {
+  height: calc(100% - 66px);
+  overflow: auto;
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(circle, rgba(23, 32, 42, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37, 99, 235, 0.07) 1px, transparent 1px),
+    linear-gradient(rgba(37, 99, 235, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px, 88px 88px, 88px 88px;
+}
+
+.infiniteCanvas {
+  position: relative;
+  width: 1280px;
+  height: 760px;
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.wires path {
+  fill: none;
+  stroke: rgba(37, 99, 235, 0.48);
+  stroke-width: 4;
+}
+
+.node {
+  position: absolute;
+  width: 280px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 54px 16px 16px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 42px rgba(31, 41, 55, 0.13);
+}
+
+.node strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.node p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.nodeInput {
+  left: 58px;
+  top: 116px;
+}
+
+.nodeRoles {
+  left: 372px;
+  top: 220px;
+}
+
+.nodeTts {
+  left: 780px;
+  top: 76px;
+  width: 340px;
+}
+
+.nodeMerge {
+  left: 790px;
+  top: 378px;
+  width: 330px;
+}
+
+.nodeResult {
+  left: 1086px;
+  top: 220px;
+  width: 180px;
+}
+
+.nodeHead {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  padding: 0 13px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+}
+
+.nodeHead span {
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.nodeHead small {
+  color: var(--muted);
+}
+
+.amber span {
+  background: var(--amber);
+}
+
+.green span {
+  background: var(--green);
+}
+
+.blue span {
+  background: var(--blue);
+}
+
+.violet span {
+  background: var(--violet);
+}
+
+.rose span {
+  background: var(--rose);
+}
+
+.grid2,
+.grid3 {
+  display: grid;
+  gap: 10px;
+}
+
+.grid2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.grid3 {
+  grid-template-columns: 1fr 1fr 76px;
+}
+
+.node label + label,
+.node .grid2 + label {
+  margin-top: 12px;
+}
+
+.port {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.3), 0 6px 18px rgba(37, 99, 235, 0.26);
+}
+
+.port.in {
+  left: -10px;
+  top: 50%;
+}
+
+.port.out {
+  right: -10px;
+  top: 50%;
+}
+
+.secondaryBtn,
+.lineRunBtn,
+.primarySmall {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: #fff;
+}
+
+.primarySmall {
+  color: #fff;
+  background: var(--blue);
+}
+
+.panelActions,
+.importActions,
+.lineActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.importBox {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.importBox textarea {
+  min-height: 130px;
+}
+
+.importActions {
+  margin-top: 10px;
+}
+
+.linesEditor,
+.rolesEditor {
+  height: calc(100% - 66px);
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.lineItem,
+.roleItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.lineItem.is-running {
+  border-color: rgba(37, 99, 235, 0.5);
+}
+
+.lineItem.is-completed {
+  border-color: rgba(21, 128, 61, 0.48);
+}
+
+.lineItem.is-failed {
+  border-color: rgba(220, 38, 38, 0.5);
+}
+
+.lineMeta,
+.roleMeta {
+  display: grid;
+  grid-template-columns: 72px 1fr 104px 78px;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.lineMetaP1 {
+  grid-template-columns: 92px 1fr 118px;
+}
+
+.checkLabel {
+  align-self: end;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.checkLabel input {
+  width: 16px;
+  height: 16px;
+}
+
+.lineActions audio {
+  width: 190px;
+  height: 34px;
+}
+
+.candidateStrip {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.candidateItem {
+  display: grid;
+  grid-template-columns: 1fr 76px;
+  gap: 8px;
+  align-items: center;
+}
+
+.candidateItem audio {
+  width: 100%;
+  height: 32px;
+}
+
+.candidateItem button {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 800;
+}
+
+.roleMeta {
+  grid-template-columns: 1fr 108px 78px;
+}
+
+.lineDetail {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.deleteBtn {
+  align-self: end;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  color: var(--danger);
+  background: #fff;
+}
+
+.logPanel {
+  min-height: 260px;
+}
+
+#logs {
+  height: calc(100% - 66px);
+  margin: 0;
+  overflow: auto;
+  padding: 14px;
+  color: #344054;
+  background: #fff;
+  font: 12px/1.65 "Cascadia Code", Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1280px) {
+  .rail {
+    position: static;
+    width: auto;
+  }
+
+  .shell {
+    margin-left: 0;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 640px 430px 360px 300px;
+  }
+
+  .canvasPanel {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar,
+  .projectFields,
+  .lineMeta,
+  .roleMeta,
+  .grid2,
+  .grid3 {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .workspace {
+    padding: 10px;
+  }
+}

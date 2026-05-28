@@ -1,0 +1,67 @@
+{
+  "name": "mimo-dialogue-demo",
+  "output_dir": "outputs/demo",
+  "defaults": {
+    "engine": "preset",
+    "voice": "冰糖",
+    "context": "角色：武侠短剧里的年轻侠客。场景：夜色中准备启程。指导：声音清亮，有少年气，语速中等，句尾带一点坚定。",
+    "pause_ms": 350
+  },
+  "roles": [
+    {
+      "name": "侠客",
+      "engine": "preset",
+      "voice": "苏打",
+      "context": "角色：武侠短剧里的年轻侠客。场景：夜色中准备启程。指导：声音清亮，有少年气，语速中等，句尾带一点坚定。"
+    },
+    {
+      "name": "旁白",
+      "engine": "preset",
+      "voice": "白桦",
+      "context": "角色：古风短剧旁白。指导：成熟、沉稳、叙事感强，语速偏慢，停顿清晰。"
+    }
+  ],
+  "lines": [
+    {
+      "id": "001",
+      "speaker": "侠客",
+      "voice": "",
+      "context": "",
+      "pause_ms": 300,
+      "locked": false,
+      "segment_path": "",
+      "candidate_paths": [],
+      "text": "（低声）风停了，说明他们已经追到山下。"
+    },
+    {
+      "id": "002",
+      "speaker": "侠客",
+      "voice": "",
+      "context": "",
+      "pause_ms": 450,
+      "locked": false,
+      "segment_path": "",
+      "candidate_paths": [],
+      "text": "把灯灭了，跟紧我。今晚若能过这座桥，我们就还有一线生机。"
+    },
+    {
+      "id": "003",
+      "speaker": "侠客",
+      "voice": "",
+      "context": "",
+      "pause_ms": 600,
+      "locked": false,
+      "segment_path": "",
+      "candidate_paths": [],
+      "text": "（坚定）若是过不去，那就让他们记住，江湖上还有人敢拔这把刀。"
+    }
+  ],
+  "merge": {
+    "enabled": true,
+    "output": "dialogue.wav",
+    "sample_rate": 44100,
+    "channels": 2,
+    "export_mp3": true,
+    "export_subtitles": true
+  }
+}

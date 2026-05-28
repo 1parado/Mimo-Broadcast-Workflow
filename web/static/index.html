@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MiMo Dialogue Workflow</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skipLink" href="#scriptPanel">跳到台词编辑</a>
+
+    <aside class="rail" aria-label="Workspace navigation">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">M</div>
+        <div>
+          <strong>MiMo Studio</strong>
+          <span>Dialogue Workflow</span>
+        </div>
+      </div>
+
+      <nav>
+        <button class="navItem isActive" type="button">Canvas</button>
+        <button id="saveBtn" class="navItem" type="button">Save</button>
+        <button id="saveProjectBtn" class="navItem" type="button">Save Project</button>
+        <button id="runBtn" class="primaryAction" type="button">Run All</button>
+        <button id="retryFailedBtn" class="navItem" type="button">Retry Failed</button>
+        <button id="cancelBtn" class="dangerAction" type="button">Cancel</button>
+      </nav>
+
+      <section class="estimateCard" aria-labelledby="estimateTitle">
+        <p id="estimateTitle">Estimate</p>
+        <div id="estimateList" class="estimateList"></div>
+      </section>
+
+      <section class="healthCard" aria-labelledby="healthTitle">
+        <div class="miniHead">
+          <p id="healthTitle">Health</p>
+          <button id="healthBtn" class="iconButton" type="button" aria-label="Refresh health">↻</button>
+        </div>
+        <div id="healthList" class="healthList"></div>
+      </section>
+
+      <section class="historyCard" aria-labelledby="historyTitle">
+        <div class="miniHead">
+          <p id="historyTitle">Recent Runs</p>
+          <button id="historyBtn" class="iconButton" type="button" aria-label="Refresh history">↻</button>
+        </div>
+        <div id="historyList" class="historyList"></div>
+      </section>
+    </aside>
+
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">LIGHT CANVAS</p>
+          <h1>对白语音工作流</h1>
+        </div>
+        <div class="projectFields">
+          <label>
+            Project
+            <input id="projectName" name="projectName" autocomplete="off" />
+          </label>
+          <label>
+            Output
+            <input id="outputDir" name="outputDir" autocomplete="off" />
+          </label>
+          <label>
+            File
+            <input id="mergeFile" name="mergeFile" autocomplete="off" />
+          </label>
+        </div>
+      </header>
+
+      <section class="workspace" aria-label="Workflow canvas and editors">
+        <section class="canvasPanel" aria-labelledby="canvasTitle">
+          <div class="canvasToolbar">
+            <div>
+              <p class="eyebrow">WORKFLOW</p>
+              <h2 id="canvasTitle">无限画布</h2>
+            </div>
+            <div class="canvasStats">
+              <span id="statusText" aria-live="polite">idle</span>
+              <span id="lineCount">0 lines</span>
+            </div>
+          </div>
+
+          <div class="canvasViewport">
+            <div class="infiniteCanvas">
+              <svg class="wires" viewBox="0 0 1180 650" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M 170 190 C 270 190, 260 290, 370 290" />
+                <path d="M 580 290 C 680 290, 678 170, 790 170" />
+                <path d="M 580 290 C 688 290, 700 450, 812 450" />
+                <path d="M 1010 450 C 1080 450, 1058 292, 1125 292" />
+              </svg>
+
+              <article class="node nodeInput">
+                <div class="nodeHead amber"><span>Script</span><small>lines</small></div>
+                <strong>台词输入</strong>
+                <p>按角色拆分对白，支持单句覆盖音色和导演提示。</p>
+                <i class="port out"></i>
+              </article>
+
+              <article class="node nodeRoles">
+                <div class="nodeHead green"><span>Roles</span><small>library</small></div>
+                <strong>角色库</strong>
+                <p>角色配置会自动继承到同名 speaker 的台词。</p>
+                <i class="port in"></i>
+                <i class="port out"></i>
+              </article>
+
+              <article class="node nodeTts">
+                <div class="nodeHead blue"><span>MiMo V2.5</span><small>TTS</small></div>
+                <div class="grid2">
+                  <label>Engine<select id="engineSelect" name="engineSelect"></select></label>
+                  <label>Voice<select id="voiceSelect" name="voiceSelect"></select></label>
+                </div>
+                <label>Director Prompt<textarea id="contextInput" name="contextInput" spellcheck="false"></textarea></label>
+                <i class="port in"></i>
+                <i class="port out"></i>
+              </article>
+
+              <article class="node nodeMerge">
+                <div class="nodeHead violet"><span>FFmpeg</span><small>merge</small></div>
+                <div class="grid3">
+                  <label>Pause<input id="pauseMs" name="pauseMs" type="number" min="0" step="50" /></label>
+                  <label>Rate<input id="sampleRate" name="sampleRate" type="number" min="8000" step="1000" /></label>
+                  <label>Ch<select id="channels" name="channels"><option value="1">1</option><option value="2">2</option></select></label>
+                </div>
+                <i class="port in"></i>
+                <i class="port out"></i>
+              </article>
+
+              <article class="node nodeResult">
+                <div class="nodeHead rose"><span>Result</span><small>assets</small></div>
+                <strong>输出结果</strong>
+                <p id="resultPath">等待生成。</p>
+                <i class="port in"></i>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="scriptPanel" class="editorPanel" aria-labelledby="scriptTitle">
+          <div class="panelHead">
+            <div>
+              <p class="eyebrow">SCRIPT</p>
+              <h2 id="scriptTitle">台词列表</h2>
+            </div>
+            <div class="panelActions">
+              <button id="importScriptBtn" class="secondaryBtn" type="button">Import</button>
+              <button id="addLineBtn" class="secondaryBtn" type="button">Add Line</button>
+            </div>
+          </div>
+          <div id="importBox" class="importBox" hidden>
+            <label>Paste Script<textarea id="scriptPaste" spellcheck="false" placeholder="侠客：风停了。&#10;师妹：他们追上来了？"></textarea></label>
+            <div class="importActions">
+              <button id="parseScriptBtn" class="primarySmall" type="button">Parse Script</button>
+              <button id="closeImportBtn" class="secondaryBtn" type="button">Close</button>
+            </div>
+          </div>
+          <div id="linesEditor" class="linesEditor"></div>
+        </section>
+
+        <section class="rolesPanel" aria-labelledby="rolesTitle">
+          <div class="panelHead">
+            <div>
+              <p class="eyebrow">CAST</p>
+              <h2 id="rolesTitle">角色库</h2>
+            </div>
+            <button id="addRoleBtn" class="secondaryBtn" type="button">Add Role</button>
+          </div>
+          <div id="rolesEditor" class="rolesEditor"></div>
+        </section>
+
+        <section class="logPanel" aria-labelledby="logTitle">
+          <div class="panelHead">
+            <div>
+              <p class="eyebrow">RUN</p>
+              <h2 id="logTitle">执行日志</h2>
+            </div>
+            <button id="refreshBtn" class="secondaryBtn" type="button">Refresh</button>
+          </div>
+          <pre id="logs" aria-live="polite"></pre>
+        </section>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

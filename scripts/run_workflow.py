@@ -1,0 +1,467 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+LogFn = Callable[[str], None]
+
+
+class WorkflowError(RuntimeError):
+    pass
+
+
+def log_default(message: str) -> None:
+    print(message, flush=True)
+
+
+def load_config(config_path: Path) -> dict[str, Any]:
+    with config_path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise WorkflowError("workflow.json must be a JSON object.")
+    if not isinstance(data.get("lines"), list) or not data["lines"]:
+        raise WorkflowError("workflow.json needs a non-empty lines array.")
+    return data
+
+
+def resolve_from_root(path_value: str | None, fallback: str) -> Path:
+    raw = Path(path_value or fallback)
+    return raw if raw.is_absolute() else PROJECT_ROOT / raw
+
+
+def resolve_skill_dir() -> Path:
+    candidates: list[Path] = []
+
+    explicit = os.environ.get("MIMO_SKILL_DIR")
+    if explicit:
+        candidates.append(Path(explicit))
+
+    skills_path = os.environ.get("SKILLS_PATH") or os.environ.get("MIMO_SKILLS_PATH")
+    if skills_path:
+        candidates.append(Path(skills_path) / "mimo-v2-5-tts")
+
+    home = Path.home()
+    candidates.extend(
+        [
+            home / ".agents" / "skills" / "mimo-v2-5-tts",
+            home / ".codex" / "skills" / "mimo-v2-5-tts",
+        ]
+    )
+
+    for candidate in candidates:
+        if (candidate / "scripts" / "mimo_tts.py").exists():
+            return candidate
+
+    checked = "\n".join(f"- {path}" for path in candidates)
+    raise WorkflowError(
+        "Cannot find MiMo TTS skill. Set MIMO_SKILL_DIR to the skill folder.\n"
+        f"Checked:\n{checked}"
+    )
+
+
+def sanitize_filename(value: str) -> str:
+    value = re.sub(r"[^\w\-.()\u4e00-\u9fff]+", "_", value.strip(), flags=re.UNICODE)
+    return value.strip("_") or "line"
+
+
+def merged(defaults: dict[str, Any], line: dict[str, Any]) -> dict[str, Any]:
+    result = dict(defaults)
+    result.update({k: v for k, v in line.items() if v not in (None, "")})
+    return result
+
+
+def role_defaults_for_line(config: dict[str, Any], defaults: dict[str, Any], line: dict[str, Any]) -> dict[str, Any]:
+    result = dict(defaults)
+    speaker = str(line.get("speaker", "")).strip()
+    roles = config.get("roles") or []
+    if speaker and isinstance(roles, list):
+        for role in roles:
+            if isinstance(role, dict) and str(role.get("name", "")).strip() == speaker:
+                result.update({k: v for k, v in role.items() if v not in (None, "") and k != "name"})
+                break
+    return result
+
+
+def script_for_engine(skill_dir: Path, engine: str) -> Path:
+    scripts = {
+        "preset": "mimo_tts.py",
+        "voicedesign": "mimo_tts_voicedesign.py",
+        "voiceclone": "mimo_tts_voiceclone.py",
+    }
+    try:
+        return skill_dir / "scripts" / scripts[engine]
+    except KeyError as exc:
+        raise WorkflowError(f"Unsupported engine: {engine}") from exc
+
+
+def run_process(
+    cmd: list[str],
+    log: LogFn,
+    cancel_event: threading.Event | None = None,
+    cwd: Path | None = None,
+) -> None:
+    log("> " + " ".join(f'"{part}"' if " " in part else part for part in cmd))
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(cwd or PROJECT_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        if cancel_event and cancel_event.is_set():
+            proc.terminate()
+            raise WorkflowError("Workflow cancelled.")
+        log(line.rstrip())
+
+    code = proc.wait()
+    if code != 0:
+        raise WorkflowError(f"Command failed with exit code {code}.")
+
+
+def generate_line_audio(
+    skill_dir: Path,
+    output_dir: Path,
+    index: int,
+    line: dict[str, Any],
+    defaults: dict[str, Any],
+    log: LogFn,
+    cancel_event: threading.Event | None,
+    versioned: bool = False,
+) -> Path:
+    item = merged(defaults, line)
+    text = str(item.get("text", "")).strip()
+    if not text:
+        raise WorkflowError(f"Line {index} has empty text.")
+
+    engine = str(item.get("engine", "preset")).strip()
+    script = script_for_engine(skill_dir, engine)
+    line_id = sanitize_filename(str(item.get("id") or f"{index:03d}"))
+    speaker = sanitize_filename(str(item.get("speaker") or "voice"))
+    if versioned:
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        out_path = output_dir / "segments" / "candidates" / f"{index:03d}_{line_id}_{speaker}_{stamp}.wav"
+    else:
+        out_path = output_dir / "segments" / f"{index:03d}_{line_id}_{speaker}.wav"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    cmd = [sys.executable, str(script), "--text", text, "--output", str(out_path)]
+
+    context = str(item.get("context", "")).strip()
+    if context:
+        cmd.extend(["--context", context])
+
+    if engine == "preset":
+        voice = str(item.get("voice", "")).strip()
+        if not voice:
+            raise WorkflowError(f"Line {index} uses preset engine but has no voice.")
+        cmd.extend(["--voice", voice])
+    elif engine == "voiceclone":
+        voice_file = str(item.get("voice_file", "")).strip()
+        if not voice_file:
+            raise WorkflowError(f"Line {index} uses voiceclone but has no voice_file.")
+        cmd.extend(["--voice-file", str(resolve_from_root(voice_file, voice_file))])
+    elif engine != "voicedesign":
+        raise WorkflowError(f"Unsupported engine: {engine}")
+
+    log(f"[TTS] line {index}: {line.get('speaker', 'voice')} -> {out_path}")
+    run_process(cmd, log, cancel_event)
+    return out_path
+
+
+def audio_duration(path: Path) -> float:
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(path),
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode != 0:
+        return 0.0
+    try:
+        return max(float(result.stdout.strip()), 0.0)
+    except ValueError:
+        return 0.0
+
+
+def format_srt_time(seconds: float) -> str:
+    millis = int(round(seconds * 1000))
+    hours, rem = divmod(millis, 3600000)
+    minutes, rem = divmod(rem, 60000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
+
+
+def format_vtt_time(seconds: float) -> str:
+    return format_srt_time(seconds).replace(",", ".")
+
+
+def write_subtitles(output_dir: Path, entries: list[dict[str, Any]], base_name: str, log: LogFn) -> dict[str, str]:
+    srt_path = output_dir / f"{base_name}.srt"
+    vtt_path = output_dir / f"{base_name}.vtt"
+    srt_blocks: list[str] = []
+    vtt_blocks = ["WEBVTT", ""]
+
+    for idx, entry in enumerate(entries, start=1):
+        speaker = str(entry.get("speaker") or "").strip()
+        text = str(entry.get("text") or "").strip()
+        caption = f"{speaker}: {text}" if speaker else text
+        srt_start = format_srt_time(float(entry["start"]))
+        srt_end = format_srt_time(float(entry["end"]))
+        vtt_start = format_vtt_time(float(entry["start"]))
+        vtt_end = format_vtt_time(float(entry["end"]))
+        srt_blocks.append(f"{idx}\n{srt_start} --> {srt_end}\n{caption}\n")
+        vtt_blocks.append(f"{vtt_start} --> {vtt_end}\n{caption}\n")
+
+    srt_path.write_text("\n".join(srt_blocks), encoding="utf-8")
+    vtt_path.write_text("\n".join(vtt_blocks), encoding="utf-8")
+    log(f"[Subtitle] {srt_path}")
+    log(f"[Subtitle] {vtt_path}")
+    return {"srt": str(srt_path), "vtt": str(vtt_path)}
+
+
+def check_environment() -> dict[str, Any]:
+    health: dict[str, Any] = {
+        "api_key": bool(os.environ.get("MIMO_API_KEY")),
+        "python": sys.executable,
+        "ffmpeg": shutil.which("ffmpeg"),
+        "skill_dir": None,
+        "ok": False,
+        "issues": [],
+    }
+    try:
+        health["skill_dir"] = str(resolve_skill_dir())
+    except Exception as exc:
+        health["issues"].append(str(exc))
+    if not health["api_key"]:
+        health["issues"].append("MIMO_API_KEY is not set.")
+    if not health["ffmpeg"]:
+        health["issues"].append("ffmpeg was not found in PATH.")
+    health["ok"] = not health["issues"]
+    return health
+
+
+def make_silence(path: Path, milliseconds: int, sample_rate: int, channels: int, log: LogFn) -> None:
+    if milliseconds <= 0:
+        return
+    channel_layout = "mono" if channels == 1 else "stereo"
+    duration = max(milliseconds, 1) / 1000
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        f"anullsrc=r={sample_rate}:cl={channel_layout}",
+        "-t",
+        f"{duration:.3f}",
+        "-c:a",
+        "pcm_s16le",
+        str(path),
+    ]
+    run_process(cmd, log)
+
+
+def merge_audio(
+    output_dir: Path,
+    segments: list[dict[str, Any]],
+    config: dict[str, Any],
+    defaults: dict[str, Any],
+    log: LogFn,
+) -> dict[str, Any]:
+    merge_cfg = config.get("merge") or {}
+    sample_rate = int(merge_cfg.get("sample_rate", 44100))
+    channels = int(merge_cfg.get("channels", 2))
+    output_name = str(merge_cfg.get("output") or "dialogue.wav")
+    merged_path = output_dir / output_name
+    base_name = merged_path.stem
+    list_path = output_dir / "concat.txt"
+
+    concat_items: list[Path] = []
+    subtitle_entries: list[dict[str, Any]] = []
+    cursor = 0.0
+    for idx, segment_info in enumerate(segments):
+        segment = Path(segment_info["path"])
+        line = segment_info.get("line") or {}
+        concat_items.append(segment)
+        duration = audio_duration(segment)
+        subtitle_entries.append(
+            {
+                "start": cursor,
+                "end": cursor + duration,
+                "speaker": line.get("speaker", ""),
+                "text": line.get("text", ""),
+            }
+        )
+        cursor += duration
+        pause_ms = int(line.get("pause_ms") or defaults.get("pause_ms", 0))
+        if idx < len(segments) - 1 and pause_ms > 0:
+            silence = output_dir / "segments" / f"silence_{idx + 1:03d}.wav"
+            make_silence(silence, pause_ms, sample_rate, channels, log)
+            concat_items.append(silence)
+            cursor += pause_ms / 1000
+
+    with list_path.open("w", encoding="utf-8") as f:
+        for item in concat_items:
+            escaped = item.resolve().as_posix().replace("'", "'\\''")
+            f.write(f"file '{escaped}'\n")
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(list_path),
+        "-ar",
+        str(sample_rate),
+        "-ac",
+        str(channels),
+        "-c:a",
+        "pcm_s16le",
+        str(merged_path),
+    ]
+    log(f"[Merge] {len(segments)} clips -> {merged_path}")
+    run_process(cmd, log)
+    exports: dict[str, Any] = {"wav": str(merged_path)}
+
+    if merge_cfg.get("export_mp3", True):
+        mp3_path = merged_path.with_suffix(".mp3")
+        run_process(["ffmpeg", "-y", "-i", str(merged_path), "-codec:a", "libmp3lame", "-q:a", "2", str(mp3_path)], log)
+        exports["mp3"] = str(mp3_path)
+
+    if merge_cfg.get("export_subtitles", True):
+        exports["subtitles"] = write_subtitles(output_dir, subtitle_entries, base_name, log)
+
+    return exports
+
+
+def run_workflow(
+    config_path: Path,
+    log: LogFn = log_default,
+    cancel_event: threading.Event | None = None,
+    config_override: dict[str, Any] | None = None,
+    on_line_status: Callable[[int, str, str | None], None] | None = None,
+) -> dict[str, Any]:
+    config = config_override or load_config(config_path)
+    defaults = config.get("defaults") or {}
+    if not isinstance(defaults, dict):
+        raise WorkflowError("defaults must be an object.")
+
+    if "MIMO_API_KEY" not in os.environ:
+        raise WorkflowError("MIMO_API_KEY is not set.")
+
+    skill_dir = resolve_skill_dir()
+    output_dir = resolve_from_root(str(config.get("output_dir", "")), "outputs/demo")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    log(f"[Start] {config.get('name', 'mimo-dialogue-workflow')}")
+    log(f"[Skill] {skill_dir}")
+    log(f"[Output] {output_dir}")
+
+    segments: list[dict[str, Any]] = []
+    for index, line in enumerate(config["lines"], start=1):
+        if cancel_event and cancel_event.is_set():
+            raise WorkflowError("Workflow cancelled.")
+        if not isinstance(line, dict):
+            raise WorkflowError(f"Line {index} must be an object.")
+        line_defaults = role_defaults_for_line(config, defaults, line)
+        locked_path = resolve_from_root(str(line.get("segment_path", "")), "") if line.get("segment_path") else None
+        if line.get("locked") and locked_path and locked_path.exists():
+            segments.append({"path": str(locked_path), "line": line, "locked": True})
+            if on_line_status:
+                on_line_status(index, "locked", str(locked_path))
+            log(f"[Locked] line {index}: using {locked_path}")
+            continue
+        if on_line_status:
+            on_line_status(index, "running", None)
+        try:
+            segment = generate_line_audio(skill_dir, output_dir, index, line, line_defaults, log, cancel_event)
+            line["segment_path"] = str(segment)
+            segments.append({"path": str(segment), "line": line, "locked": False})
+            if on_line_status:
+                on_line_status(index, "completed", str(segment))
+        except Exception as exc:
+            if on_line_status:
+                on_line_status(index, "failed", str(exc))
+            raise
+
+    exports: dict[str, Any] | None = None
+    merge_cfg = config.get("merge") or {}
+    if merge_cfg.get("enabled", True):
+        exports = merge_audio(output_dir, segments, config, defaults, log)
+
+    result = {
+        "output_dir": str(output_dir),
+        "segments": [str(item["path"]) for item in segments],
+        "merged": exports.get("wav") if exports else None,
+        "exports": exports or {},
+    }
+    log("[Done] workflow completed.")
+    return result
+
+
+def run_single_line(
+    config: dict[str, Any],
+    line_index: int,
+    log: LogFn = log_default,
+    cancel_event: threading.Event | None = None,
+) -> dict[str, Any]:
+    defaults = config.get("defaults") or {}
+    if "MIMO_API_KEY" not in os.environ:
+        raise WorkflowError("MIMO_API_KEY is not set.")
+
+    lines = config.get("lines") or []
+    if line_index < 1 or line_index > len(lines):
+        raise WorkflowError(f"Line index out of range: {line_index}")
+
+    skill_dir = resolve_skill_dir()
+    output_dir = resolve_from_root(str(config.get("output_dir", "")), "outputs/demo")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    line = lines[line_index - 1]
+    if not isinstance(line, dict):
+        raise WorkflowError(f"Line {line_index} must be an object.")
+
+    line_defaults = role_defaults_for_line(config, defaults, line)
+    segment = generate_line_audio(skill_dir, output_dir, line_index, line, line_defaults, log, cancel_event, versioned=True)
+    return {"segment": str(segment), "line_index": line_index, "output_dir": str(output_dir)}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run a MiMo TTS dialogue workflow.")
+    parser.add_argument("config", nargs="?", default="workflow.json")
+    args = parser.parse_args()
+
+    try:
+        run_workflow(resolve_from_root(args.config, args.config))
+        return 0
+    except Exception as exc:
+        print(f"[Error] {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
